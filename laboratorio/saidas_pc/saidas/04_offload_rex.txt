@@ -1,0 +1,5 @@
+$ maned-run 04_offload_rex.mnd --verify
+flow 'multiplica' outputs:
+resultado : [2x2] = [19, 22, 43, 50]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 25 ms]

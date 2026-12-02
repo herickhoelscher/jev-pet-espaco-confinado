@@ -1,0 +1,6 @@
+# Os scripts rodam no Ubuntu (WSL): sempre LF. Os .bat rodam no Windows: sempre CRLF.
+*.sh  text eol=lf
+*.mnd text eol=lf
+*.py  text eol=lf
+*.bat text eol=crlf
+*.png binary

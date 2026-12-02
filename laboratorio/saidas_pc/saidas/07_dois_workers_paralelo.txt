@@ -1,0 +1,7 @@
+$ maned-run 07_dois_workers_paralelo.mnd --verify
+flow 'job_rex' outputs:
+saida_rex : [2x2] = [19, 22, 43, 50]
+flow 'job_bob' outputs:
+saida_bob : [2x2] = [2, 2, 2, 2]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 1023 ms]

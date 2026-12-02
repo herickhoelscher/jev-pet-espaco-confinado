@@ -1,0 +1,4 @@
+$ maned-run 02_camada_neural.mnd 
+flow 'camada' outputs:
+resultado : [2x2] = [6, 8, 10, 0]
+[tempo de parede: 5 ms]

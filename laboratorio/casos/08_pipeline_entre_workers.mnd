@@ -1,0 +1,34 @@
+# Caso 08 - Pipeline entre máquinas: rex produz, o controlador transfere, bob consome.
+# Os workers nunca falam entre si; o controlador leva o valor de um para o outro.
+#   . ~/.config/maned/bark.env && maned-run 08_pipeline_entre_workers.mnd --verify
+
+mnd::quantmax=1000;
+mnd::quantmin=-1000;
+mnd::quantres=0;
+
+in::a    = [[1,2],[3,4]];
+in::b    = [[5,6],[7,8]];
+in::bias = [[0,0],[-50,0]];
+
+device::rex {
+    host = "10.0.0.21";
+    port = 4780;
+    user = "maned";
+    pass = env("MANED_REX_PASS");
+}
+
+device::bob {
+    host = "10.0.0.22";
+    port = 4780;
+    user = "maned";
+    pass = env("MANED_BOB_PASS");
+}
+
+calc::lambda_flow produz(a, b) @device(rex) {
+    a b matmul intermediario =
+} return intermediario;
+
+calc::lambda_flow consome(intermediario, bias) @device(bob) {
+    intermediario bias elemwise_add s =
+    s relu resultado =
+} return resultado;

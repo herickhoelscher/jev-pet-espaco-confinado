@@ -1,0 +1,7 @@
+$ maned-run 09_markov_bob.mnd --verify
+flow 'markov' outputs:
+estado_1 : [1x3] = [10, 10, 0]
+estado_3 : [1x3] = [20, 30, 30]
+estado_5 : [1x3] = [110, 100, 110]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 27 ms]

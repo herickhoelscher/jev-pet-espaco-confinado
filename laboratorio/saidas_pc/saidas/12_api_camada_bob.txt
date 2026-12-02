@@ -1,0 +1,14 @@
+$ maned-serve 12_api_camada_bob.mnd --port 8080
+
+$ curl -s localhost:8080/health
+{"status":"ok","script":"12_api_camada_bob.mnd","flows":[{"name":"camada","device":"bob"}],"inputs":[{"name":"x","format":"csv","default":true},{"name":"w","format":"csv","default":true},{"name":"bias","format":"csv","default":true}],"outputs":[{"name":"resultado","format":"csv"}],"profiles":[],"routes":["GET /health","POST /run","POST /run.json"],"requests_served":1}
+
+$ curl -s -X POST localhost:8080/run.json -d '{}'
+{"outputs":{"resultado":[[6,8],[10,0]]},"notes":[]}
+
+$ curl -s -X POST localhost:8080/run.json -d '{"x": [[1,1],[2,0]]}'
+{"outputs":{"resultado":[[8,10],[6,0]]},"notes":[]}
+
+$ curl -s -X POST localhost:8080/run -F x=@entrada.csv
+3,4
+15,0

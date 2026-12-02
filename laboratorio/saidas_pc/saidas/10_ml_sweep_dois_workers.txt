@@ -1,0 +1,10 @@
+$ maned-run 10_ml_sweep_dois_workers.mnd --verify
+flow 'fit' outputs:
+m0 : [15] = [1296974925, 1, 1, 2, 2, 1, 3, 7, 370, -244, 508, 287, 362, 189, 254]
+l0 : [1] = [153]
+m1 : [15] = [1296974925, 1, 1, 2, 2, 1, 3, 7, 377, -251, 512, 287, 362, 189, 254]
+l1 : [1] = [16]
+m2 : [15] = [1296974925, 1, 1, 2, 2, 1, 3, 7, 379, -253, 513, 287, 362, 189, 254]
+l2 : [1] = [3]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 174 ms]

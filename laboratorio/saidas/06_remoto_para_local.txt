@@ -1,0 +1,7 @@
+$ maned-run 06_remoto_para_local.mnd --verify
+flow 'offload' outputs:
+matriz_remota : [2x2] = [19, 22, 43, 50]
+flow 'pos_processa' outputs:
+total : [1] = [134]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 22 ms]

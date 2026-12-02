@@ -1,0 +1,5 @@
+$ maned-run 03_bark_vm_local.mnd --verify
+flow 'mm' outputs:
+r : [2x2] = [19, 22, 43, 50]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 106 ms]

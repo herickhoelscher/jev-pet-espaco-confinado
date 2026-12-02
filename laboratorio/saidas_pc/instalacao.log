@@ -1,0 +1,37 @@
+== [1/5] Pacotes do Ubuntu
+ok
+== [2/5] Toolchain Maned 0.4.3
+ja instalado: maned-run 0.4.3
+== [3/5] Laboratorio em /home/herick/maned-lang-docs/laboratorio, imagens e senhas
+bark-usb.img: OK
+maned-xlm-usb.img: OK
+senhas: ja existe ~/.config/maned/bark.env
+== [4/5] Subindo rex, bob e xlm
+subiu: rex
+subiu: bob
+subiu: xlm
+rex ok, 4 slots, 34 operacoes
+bob ok, 4 slots, 34 operacoes
+ALIAS              KIND  ADDRESS               BUSY  OPS
+bob                x86   10.0.0.22:4780        no    matmul,add,sub,mul,div,relu,transpose,scalar_mul,tensor_sum,tensor_mean,tensor_max,tensor_min,gt,lt,eq,ge,le,ne,and,or,xor,not,sigmoid,tanh,softmax,conv2d,maxpool2d,avgpool2d,concat,layernorm,batchnorm,reshape,split,packed_matmul
+rex                x86   10.0.0.21:4780        no    matmul,add,sub,mul,div,relu,transpose,scalar_mul,tensor_sum,tensor_mean,tensor_max,tensor_min,gt,lt,eq,ge,le,ne,and,or,xor,not,sigmoid,tanh,softmax,conv2d,maxpool2d,avgpool2d,concat,layernorm,batchnorm,reshape,split,packed_matmul
+== [5/5] Rodando os casos
+ok    01_ola_maned.mnd
+ok    02_camada_neural.mnd
+ok    03_bark_vm_local.mnd
+ok    04_offload_rex.mnd
+ok    05_pipeline_rex.mnd
+ok    06_remoto_para_local.mnd
+ok    07_dois_workers_paralelo.mnd
+ok    08_pipeline_entre_workers.mnd
+ok    09_markov_bob.mnd
+ok    10_ml_sweep_dois_workers.mnd
+ok    11_fila_async_rex.mnd
+ok    12_api_camada_bob.mnd
+ok    13 tutorial PCA
+RESULTADO: todos os casos passaram
+
+Pronto. O laboratorio continua no ar.
+  rodar de novo:  cd ~/maned-lang-docs/laboratorio && bash casos/rodar_todos.sh
+  apresentar:     APRESENTAR.bat, ou bash casos/apresentar.sh no Ubuntu
+  desligar:       sudo bash ~/maned-lang-docs/laboratorio/lab/parar_lab.sh

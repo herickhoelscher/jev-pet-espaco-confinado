@@ -1,0 +1,11 @@
+work/
+__pycache__/
+*.pyc
+consumers/kotlin/.gradle/
+consumers/kotlin/.kotlin/
+consumers/kotlin/build/
+consumers/rust/target/
+consumers/rust/Cargo.lock
+# baixados de novo pelo 00_download.sh e caminho pessoal do Ubuntu
+resultados/.cache/
+resultados/.casa_wsl

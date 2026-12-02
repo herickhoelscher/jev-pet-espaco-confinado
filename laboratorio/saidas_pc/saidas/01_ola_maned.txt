@@ -1,0 +1,5 @@
+$ maned-run 01_ola_maned.mnd 
+flow 'aritmetica' outputs:
+soma_depois_escala : scalar = 20
+escala_depois_soma : scalar = 14
+[tempo de parede: 4 ms]

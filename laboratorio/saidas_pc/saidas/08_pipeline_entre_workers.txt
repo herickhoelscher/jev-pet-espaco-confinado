@@ -1,0 +1,7 @@
+$ maned-run 08_pipeline_entre_workers.mnd --verify
+flow 'produz' outputs:
+intermediario : [2x2] = [19, 22, 43, 50]
+flow 'consome' outputs:
+resultado : [2x2] = [19, 22, 0, 50]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 42 ms]

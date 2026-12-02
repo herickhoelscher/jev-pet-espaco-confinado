@@ -1,0 +1,11 @@
+servico: maned-xlm-bark | ready: 0 | NOT READY: memory
+ - memory   FALHA | insufficient: need 5078 MiB above 4 GiB, have 0 | remedio: more RAM: the model needs its regions above 4 GiB
+ - cpu      ok    | avx2 tier, 2 cores online 
+ - acpi     ok    | rsdp from multiboot2 tag 
+ - nic      ok    | rtl8139 
+ - ip       ok    | 10.0.0.23 
+ - disk     ok    | QEMU HARDDISK 
+ - weights  FALHA | no memory regions | remedio: provision a model: tools/xlm_provision.py
+ - engine   FALHA | not ready (no weights) | remedio: the engine did not come up (see weights/memory)
+ - console  ok    | vga text, bios firmware 
+ - timer    ok    | tsc 114316 kHz 

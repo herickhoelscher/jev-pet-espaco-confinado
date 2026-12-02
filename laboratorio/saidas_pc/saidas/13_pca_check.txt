@@ -1,0 +1,15 @@
+$ sh tutorials/PCA-tutorial/check/check.sh
+worst : [1x54] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 14, 1, 7, 1, 7, 1, 8, 1, 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+ok    features match numpy
+ok    fft2d keeps each image's energy
+e_scores : [1] = [13]
+e_loadings : [1] = [0]
+e_variance : [1] = [36]
+e_explained : [1] = [0]
+e_total : [1] = [9]
+e_orthonormal : [1] = [1]
+e_diagonal : [1] = [12922]
+e_off : [1] = [2071]
+explained_sum : [1] = [98901]
+ok    PCA matches numpy, and obeys what any PCA must
+RESULT: all checks passed

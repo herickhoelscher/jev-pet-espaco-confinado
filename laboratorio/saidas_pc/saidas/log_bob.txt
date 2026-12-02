@@ -1,0 +1,190 @@
+VGA-CONSOLE: PASS
+
+Bark v0.1 - basic algebraic responsive kernel
+[INFO][boot] long mode active; higher-half kernel running
+[INFO][boot] multiboot2 magic=0x36d76289 info=0x436b70
+[INFO][boot] serial console online (COM1, 115200 8N1)
+[INFO][stack] guard armed: 4096 byte canary below the kernel stack
+[INFO][identity] alias=bark user=admin pass=(default) (1 cmdline override)
+[INFO][identity] boot source: usb stick
+
+=== Bark worker setup (empty keeps current) ===
+alias [bark]: bob
+username [admin]: maned
+password [****]: ****************
+=== setup done ===
+[INFO][identity] setup: alias=bob user=maned
+[INFO][pmm] reserved module 'barkpayload' 0x1b5000..0x436b6e (2567 KiB)
+[INFO][pmm] usable RAM: 1023 MiB, 262112 frames, 261204 free
+[INFO][pmm] frames total=262112 used=908 free=261204
+PMM-SELFTEST: PASS
+[INFO][bootpay] payload nogit-dirty 2026-11-07T13:22:19Z at 0x1b5000, 2628462 bytes
+[INFO][bootpay]   boot.img 512 B, core.img 151790 B, system.tar 378880 B, esp.img 2097152 B
+BOOTPAY: OK 2628462 bytes
+[INFO][bootdisk] firmware loaded us from BIOS drive 0x80 (slice -1, part -1) - diagnostic only, never used to choose a disk
+[INFO][bootfb] EGA text 80x25 at 0xb8000 (BIOS path, unchanged)
+CONSOLE: vga-text
+[INFO][int] GDT/TSS, IDT, PIC, and PIT initialized
+[INFO][int] #BP breakpoint at rip=0xffffffff8010578c (vector=3)
+[INFO][int] exception round-trip = 15662700 cycles
+[INFO][timer] PIT 1000 Hz; TSC ~1854 MHz; tick handler ~612 cycles
+[INFO][entropy] pool seeded from TSC deltas (+ PIT jitter)
+[INFO][smp] 2 logical CPU(s), LAPIC base 0xfee00000
+[INFO][smp]   cpu0 apic=0 enabled (BSP)
+[INFO][smp]   cpu1 apic=1 enabled
+[INFO][acpi] reset register: none (FADT absent or rev 1)
+ACPI-RSDP: mb2-tag
+[INFO][cpu] AMD Ryzen 5 5500, 2 logical cpu(s)
+[INFO][cpu] topology: 2 physical core(s) x 1 thread(s)/core = 2 logical (0x0b)
+[INFO][cpu] cache: L2 512 KiB (leaf 0x80000006)
+[INFO][simd] packed i16 rung: avx2 (avx512bw=0)
+[INFO][simd] conv kernel: avx2 (request=auto)
+[INFO][simd] micro: mtail=1
+[INFO][simd] int32 kernel: avx2 (sse41=1 avx2=1 avx512=0 avx512bw=0 vnni=0, request=auto)
+[INFO][lapic] xAPIC at 0xfee00000, id=0, version=0x14, 6 LVT entries
+[INFO][smp] AP trampoline at 0x2000 (640 bytes, SIPI vector 0x02)
+[INFO][smp] park mode: spin (no monitor/mwait)
+[INFO][smp] online: 0(BSP) 1
+[INFO][smp] 2 of 2 core(s) online in 96 ms (init+settle 10, sipi+claim 0, park-wait 0, reporting 85)
+[INFO][kheap] 172 MiB heap, payload cap 8 MiB (x86_106)
+[INFO][boot] core init complete in ~58868 ms (budget < 100 ms)
+KHEAP-SELFTEST: PASS
+[INFO][kmath] sin(1.5)=0.997495 sqrt2=1.414214 log(e)=1.000000
+FPU-SSE: PASS
+[INFO][simd] cr0=80000013 cr4=40620 (EM/TS clear, MP+OSFXSR set: yes)
+[INFO][expr] sqrt(x^2+y^2) with x=3,y=4 = 5.0000
+EXPR-EVAL: PASS
+[INFO][kheap] kmalloc ~1296 cycles, kfree ~576 cycles
+[INFO][kheap] used=0 free=180621280 blocks=1 (free=1) allocs=2013 frees=2013
+[INFO][timer] 100 ticks in 100 ms (uptime=1373 ms)
+[INFO][pci] 0:0.0 vendor=0x8086 device=0x1237 class=0x6.0 irq=0
+[INFO][pci] 0:1.0 vendor=0x8086 device=0x7000 class=0x6.1 irq=0
+[INFO][pci] 0:1.1 vendor=0x8086 device=0x7010 class=0x1.1 irq=0
+[INFO][pci] 0:1.3 vendor=0x8086 device=0x7113 class=0x6.80 irq=9
+[INFO][pci] 0:2.0 vendor=0x1234 device=0x1111 class=0x3.0 irq=0
+[INFO][pci] 0:3.0 vendor=0x10ec device=0x8139 class=0x2.0 irq=11
+PCI-XHCI: NOT-FOUND
+PCI-XHCI: NOT-FOUND
+[INFO][pci] RTL8139 at 0:3.0 BAR0=0xc000 (io) irq=11; bus-master enabled
+PCI-RTL8139: FOUND
+[INFO][nic] RTL8139 up: MAC=52:54:00:00:00:22 io=0xc000 irq=11
+[INFO][nic] test TX rc=0 (~607680 cycles, tx_count=1)
+RTL8139-INIT: PASS
+[INFO][eth] first RX frame: 342 bytes ethertype=0x0800
+[INFO][dhcp] lease 10.0.0.22 mask 255.255.255.0 gw 10.0.0.1 in 52 ms
+DHCP: PASS
+[INFO][nic] irq_count=5 rx_frames=3 tx_irq=3 irq~139032 cycles
+RTL8139-IRQ: PASS
+[INFO][eth] rx_total=3 dropped=0
+[INFO][arp] requests=1 replies=0 cache=1 gateway resolved
+[INFO][arp] 10.0.2.2 is-at 96:07:49:7e:66:88 (~815 us)
+ARP-RESOLVE: PASS
+[INFO][link] tx=4 rx=3 arp_rtt=815 us -> up
+LINK: PASS
+[INFO][icmp] echo reply from 10.0.0.1
+[INFO][ipv4] tx=3 rx=3 dropped=0
+IPV4-TX: PASS
+IPV4-RX: PASS
+[INFO][icmp] sent=1 replies=1 requests=0
+ICMP-PING: PASS
+[INFO][udp] tx=3 rx=2 dropped=0
+UDP-TX: PASS
+[INFO][tcp] window rx 65535 B / tx 16384 B, mss 1460, 8 pcbs
+[INFO][http] drain policy: once
+[INFO][http] job lanes: 2 (pipelined)
+[INFO][http] listening on port 4780 (sd=0)
+[INFO][auth] identity alias=bob (POST /api/auth to log in)
+HTTP-LISTEN: PASS
+[INFO][disc] discovery responder on udp 4781 (probe "MANED? v1")
+DISCOVERY-LISTEN: PASS
+[smoke] serial:     PASS
+[smoke] pmm:        PASS
+[smoke] kheap:      PASS
+[INFO][int] #BP breakpoint at rip=0xffffffff8011a2f6 (vector=3)
+[smoke] exceptions: PASS
+[smoke] timer:      PASS
+SMOKE: PASS
+BOOTPAY-INTEGRITY: PASS
+[INFO][boot] report: boot ~58868 ms, runtime footprint ~669 KiB (budget < 256 KiB)
+[INFO][boot] report: boot source usb stick, payload 2567 KiB resident (nogit-dirty 2026-11-07T13:22:19Z)
+01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+BOOT-COMPLETE
+AHCI: NOT-FOUND
+NVME: NOT-FOUND
+[INFO][blockdev] 0 usable disks
+[INFO][http] HTTP server running on port 4780
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][disc] probe from 10.0.0.1:58407 -> 408-byte reply
+[INFO][smp] liveness: 1 of 1 parked AP(s) advanced their heartbeat over 2000 ms
+[INFO][disc] probe from 10.0.0.1:36640 -> 408-byte reply
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=2)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/auth
+[INFO][auth] login ok (alias=bob)
+[INFO][http] request path=/api/execute
+[INFO][exec] sync job ok: 1 tensor(s), 40 MNRS bytes
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=2)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/auth
+[INFO][auth] login ok (alias=bob)
+[INFO][http] request path=/api/execute
+[INFO][exec] sync job ok: 1 tensor(s), 40 MNRS bytes
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=2)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/auth
+[INFO][auth] login ok (alias=bob)
+[INFO][http] request path=/api/execute
+[INFO][exec] sync job ok: 3 tensor(s), 84 MNRS bytes
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=2)
+[INFO][http] request path=/api/auth
+[INFO][auth] login ok (alias=bob)
+[INFO][job] job 1 queued (102880 bytes)
+[INFO][job] job 1 running
+[INFO][job] job 1 done: 36 MNRS bytes
+[INFO][perf] job 1: 19200 MACs in 913171 cyc, 1 slices, 21 MAC/kcyc
+[INFO][http] request path=/api/job
+[INFO][http] request path=/api/result
+[INFO][job] job 1 result fetched: 36 MNRS bytes
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=2)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/auth
+[INFO][auth] login ok (alias=bob)
+[INFO][http] request path=/api/execute
+[INFO][exec] sync job ok: 1 tensor(s), 40 MNRS bytes
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=2)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/auth
+[INFO][auth] login ok (alias=bob)
+[INFO][http] request path=/api/execute
+[INFO][exec] sync job ok: 1 tensor(s), 40 MNRS bytes
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=2)
+[INFO][http] request path=/api/status
+[INFO][http] accepted connection (sd=1)
+[INFO][http] request path=/api/auth
+[INFO][auth] login ok (alias=bob)
+[INFO][http] request path=/api/execute
+[INFO][exec] sync job ok: 1 tensor(s), 40 MNRS bytes

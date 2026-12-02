@@ -1,0 +1,5 @@
+$ maned-run 05_pipeline_rex.mnd --verify
+flow 'pipeline' outputs:
+resultado : [2x2] = [19, 0, 22, 50]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 22 ms]

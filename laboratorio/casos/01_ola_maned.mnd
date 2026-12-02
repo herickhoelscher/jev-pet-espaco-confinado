@@ -1,0 +1,16 @@
+# Caso 01 - Primeiro programa: notação pós-fixa (RPN), sem precedência e sem parênteses.
+# Executa no controlador (interpretador local).
+#   maned-run 01_ola_maned.mnd
+
+mnd::quantmax=1000;
+mnd::quantmin=-1000;
+mnd::quantres=0;
+
+in::a = 2;
+in::b = 3;
+in::c = 4;
+
+calc::lambda_flow aritmetica(a, b, c) {
+    a b add c mul soma_depois_escala =   # (2 + 3) * 4 = 20
+    b c mul a add escala_depois_soma =   # 2 + (3 * 4) = 14
+} return soma_depois_escala, escala_depois_soma;

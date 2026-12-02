@@ -1,0 +1,102 @@
+== diagnostico 02/12 11:07:53
+-- memoria do Ubuntu (WSL)
+               total        used        free      shared  buff/cache   available
+Mem:           15889        5603        5814           3        4471       10039
+Swap:           4096           0        4096
+12
+-- dmesg
+-m -smp -drive -drive file=/home/herick/maned-lang-docs/laboratorio/lab/estado/xlm-disk.qcow2,if=none,id=d0,cache=unsafe -device ahci,id=ahci0 -device ide-hd,drive=d0,bus=ahci0.0 -device
+i[K[Din[K[D[Dinf[K[D[D[Dinfo[K[D[D[D[Dinfo [K[D[D[D[D[Dinfo b[K[D[D[D[D[D[Dinfo bl[K[D[D[D[D[D[D[Dinfo blo[K[D[D[D[D[D[D[D[Dinfo bloc[K[D[D[D[D[D[D[D[D[Dinfo block[K
+ide0-hd0 (#block101): /home/herick/maned-lang-docs/laboratorio/lab/estado/xlm.img (raw)
+    Attached to:      /machine/unattached/device[26]
+    Cache mode:       writeback
+d0 (#block357): /home/herick/maned-lang-docs/laboratorio/lab/estado/xlm-disk.qcow2 (qcow2)
+    Attached to:      /machine/peripheral-anon/device[0]
+    Cache mode:       writeback, ignore flushes
+floppy0: [not inserted]
+    Attached to:      /machine/unattached/device[20]
+    Removable device: not locked, tray closed
+sd0: [not inserted]
+    Removable device: not locked, tray closed
+qemu-img: Could not open '/home/herick/maned-lang-docs/laboratorio/lab/estado/xlm-disk.qcow2': Failed to get shared "write" lock
+Is another process using the image [/home/herick/maned-lang-docs/laboratorio/lab/estado/xlm-disk.qcow2]?
+{
+    "service": "maned-xlm-bark",
+    "model": "",
+    "model_alias": "",
+    "weights": "REFUSED: no valid weights table on QEMU HARDDISK",
+    "model_sha256": "d84e81a8da7b8898713d3a4861091c1961210a82b71f5fa99b9f8730ad5d9dd7",
+    "pinned_sha256": "d84e81a8da7b8898713d3a4861091c1961210a82b71f5fa99b9f8730ad5d9dd7",
+    "default": "",
+    "models": [],
+    "models_resident": 1,
+    "models_on_disk": 0,
+    "load_ms_read": 0,
+    "load_ms_sha256": 0,
+    "load_ms_decode": 0,
+    "load_ms_pack": 0,
+    "engine": "not ready (no weights)",
+    "memory": "reserved",
+    "weights_region_mib": 2132,
+    "panels_region_mib": 1152,
+    "scratch_region_mib": 27,
+    "staging_region_mib": 1766,
+    "loader_region_mib": 0,
+    "high_free_mib": 42,
+    "engine_tier": "avx2",
+    "cores_online": 4,
+    "par_waves": 1,
+    "par_selftest": "pass",
+    "bark_pin": "ebe88bca4d1c",
+    "ready": 0,
+    "status_line": "NOT READY: engine",
+    "requirements": [
+        {
+            "check": "memory",
+            "ok": true,
+            "hard": true,
+            "detail": "reserved",
+            "remedy": ""
+        },
+        {
+            "check": "cpu",
+            "ok": true,
+            "hard": false,
+            "detail": "avx2 tier, 4 cores online",
+            "remedy": ""
+        },
+        {
+            "check": "acpi",
+            "ok": true,
+            "hard": true,
+            "detail": "rsdp from multiboot2 tag",
+            "remedy": ""
+        },
+        {
+            "check": "nic",
+            "ok": true,
+            "hard": true,
+            "detail": "rtl8139",
+            "remedy": ""
+        },
+        {
+            "check": "ip",
+            "ok": true,
+            "hard": true,
+            "detail": "10.0.0.23",
+            "remedy": ""
+        },
+        {
+            "check": "disk",
+            "ok": true,
+            "hard": true,
+            "detail": "QEMU HARDDISK",
+            "remedy": ""
+        },
+        {
+            "check": "weights",
+            "ok": true,
+            "hard": true,
+            "detail": "REFUSED: no valid weights table on QEMU HARDDISK",
+            "remedy": ""
+        },

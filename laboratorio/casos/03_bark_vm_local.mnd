@@ -1,0 +1,16 @@
+# Caso 03 - Bark VM: o worker hospedado que vem junto com o toolchain.
+# host = "local" roteia o fluxo para o bark-vm, sem segunda máquina.
+#   maned-run 03_bark_vm_local.mnd --verify
+
+mnd::quantmax=1000;
+mnd::quantmin=-1000;
+mnd::quantres=0;
+
+in::a = [[1,2],[3,4]];
+in::b = [[5,6],[7,8]];
+
+device::vm1 { host = "local"; }
+
+calc::lambda_flow mm(a, b) @device(vm1) {
+    a b matmul r =
+} return r;

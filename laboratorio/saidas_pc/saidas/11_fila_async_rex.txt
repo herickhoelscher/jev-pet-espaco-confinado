@@ -1,0 +1,11 @@
+$ maned-run 11_fila_async_rex.mnd --verify
+flow 'job1' outputs:
+s1 : [1] = [115153764]
+flow 'job2' outputs:
+s2 : [1] = [115021752]
+flow 'job3' outputs:
+s3 : [1] = [115530175]
+flow 'job4' outputs:
+s4 : [1] = [113913931]
+verify: PASS (compared local interpreter vs routed targets)
+[tempo de parede: 373 ms]
