@@ -84,6 +84,8 @@ if [ "${XLM:-0}" = 1 ]; then
   sobe xlm tap2 23 "$IMGS/maned-xlm-usb.img" "$RAM_XLM" "$SMP_XLM" "${PREALOCA[@]}" \
     -drive file="$ESTADO/xlm-disk.qcow2",if=none,id=d0,cache=unsafe -device ahci,id=ahci0 -device ide-hd,drive=d0,bus=ahci0.0
 fi
+# o painel ao vivo (PAINEL.bat) roda como usuario comum e le os logs seriais: a senha aparece neles so como ****
+chmod -f a+r "$ESTADO"/*-serial.log || true
 
 # 4. Primeiro boot em modo setup: alias, usuario e senha, digitados no teclado de cada VM.
 espera_texto "$ESTADO/rex-serial.log" "alias \[" 120 || true

@@ -103,6 +103,23 @@ def arquivo_do_caso(n):
     return None
 
 
+def diagnostico():
+    """onde o painel esta procurando os casos e os logs seriais (para conferir quando os logs nao aparecem)"""
+    d = {"LAB": LAB, "CASOS": CASOS, "ESTADO": ESTADO, "uid": os.getuid(), "home": HOME, "bark_env": os.path.exists(BARK_ENV)}
+    for nome, _ in VMS:
+        p = os.path.join(ESTADO, nome + "-serial.log")
+        try:
+            st = os.stat(p)
+            d[nome] = {"bytes": st.st_size, "modo": oct(st.st_mode & 0o777), "dono": st.st_uid, "le": os.access(p, os.R_OK)}
+        except OSError as e:
+            d[nome] = "%s: %s" % (type(e).__name__, e)
+    try:
+        d["estado_lista"] = sorted(os.listdir(ESTADO))[:40]
+    except OSError as e:
+        d["estado_lista"] = "%s: %s" % (type(e).__name__, e)
+    return d
+
+
 def lista_casos():
     out = []
     for n, (titulo, desc, passos) in CASOS_INFO.items():
@@ -123,7 +140,10 @@ def status_vm(nome, ip):
     try:
         with urllib.request.urlopen("http://%s:4780/api/status" % ip, timeout=1.5) as r:
             s = json.loads(r.read().decode())
-        return {"nome": nome, "ip": ip, "online": True, "ready": bool(s.get("ready")), "linha": s.get("status_line", ""),
+        # rex e bob (Bark puro) respondem "ready": false porque nao carregam modelo; para eles, responder ja e estar pronto.
+        # O xlm so fica pronto depois de carregar o modelo XLM-R.
+        pronta = bool(s.get("ready")) if nome == "xlm" else True
+        return {"nome": nome, "ip": ip, "online": True, "ready": pronta, "linha": s.get("status_line", ""),
                 "slots": s.get("jobs_capacity"), "ops": len(s.get("ops") or []), "nucleos": s.get("cores_online")}
     except Exception as e:
         return {"nome": nome, "ip": ip, "online": False, "ready": False, "linha": "sem resposta (%s)" % type(e).__name__}
@@ -549,6 +569,8 @@ class H(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"casos": lista_casos(), "teste": bool(FAKE)}))
         elif self.path == "/api/vms":
             self._send(200, json.dumps(status_todas()))
+        elif self.path == "/api/diag":
+            self._send(200, json.dumps(diagnostico(), indent=1))
         else:
             self._send(404, json.dumps({"erro": "não encontrado"}))
 

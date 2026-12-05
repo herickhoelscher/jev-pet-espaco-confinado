@@ -13,6 +13,10 @@ if errorlevel 1 (
   echo A rex e o bob nao responderam: subindo o laboratorio...
   %WSL% -u root --cd "%AQUI%" -- bash lab/instalar_wsl.sh subir
 )
+rem o painel le os logs seriais das VMs, que o QEMU (root) cria so para o root ler
+%WSL% -u root -- bash -c "chmod -f a+r $(getent passwd 1000 | cut -d: -f6)/maned-lang-docs/laboratorio/lab/estado/*-serial.log"
+rem se o painel ja estava aberto (outra janela), fecha o antigo antes de abrir o novo
+%WSL% -- pkill -f "python3 lab/painel.py" >nul 2>&1
 start "" cmd /c "timeout /t 3 >nul & start http://localhost:8809"
 %WSL% --cd "%AQUI%" -- python3 lab/painel.py
 pause
