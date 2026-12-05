@@ -5,7 +5,7 @@
     python3 lab/painel.py        (no Ubuntu, de dentro da pasta laboratorio)
 
 O que mostra:
-  - o estado de cada worker Bark (rex 10.0.0.21, bob 10.0.0.22, xlm 10.0.0.23), lido do /api/status;
+  - o estado de cada worker Bark (worker1 10.0.0.21, worker2 10.0.0.22, xlm 10.0.0.23), lido do /api/status;
   - os casos de laboratorio: ao rodar um, o painel roda o maned-run de verdade (com --verify),
     anima o caminho que a conta fez (PC -> VM -> PC) e mostra o resultado de cada maquina;
   - o "verify": o PC refaz a mesma conta sozinho e confere se deu igual, bit a bit;
@@ -18,10 +18,13 @@ workers em ~/.config/maned/bark.env. Sem dependencias alem do Python 3.
 import json
 import os
 import re
+import socket
+import struct
 import subprocess
 import threading
 import time
 import urllib.request
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOME = os.path.expanduser("~")
@@ -34,8 +37,11 @@ ESTADO = os.path.join(LAB, "lab", "estado")
 BARK_ENV = os.path.join(HOME, ".config", "maned", "bark.env")
 PORT = int(os.environ.get("PAINEL_PORT", "8809"))
 FAKE = os.environ.get("PAINEL_FAKE", "")          # pasta com saidas gravadas: so para testar a tela sem as VMs
-VMS = [("rex", "10.0.0.21"), ("bob", "10.0.0.22"), ("xlm", "10.0.0.23")]
+VMS = [("worker1", "10.0.0.21"), ("worker2", "10.0.0.22"), ("xlm", "10.0.0.23")]
 LOCK = threading.Lock()
+TELAS = os.path.join(HOME, ".cache", "maned-painel")   # pasta do usuario onde o QEMU grava a foto da tela
+CACHE_TELA = {}                                        # nome -> (instante, png)
+LOCK_TELA = {n: threading.Lock() for n, _ in VMS}
 
 # O que cada caso mostra e o caminho da conta. Cada passo e um grupo de envios ao mesmo tempo:
 # (de, para, texto, saida) - "saida" e o nome do resultado que viaja na volta.
@@ -46,45 +52,45 @@ CASOS_INFO = {
            [[("pc", "pc", "O PC calcula a camada sozinho", None)]]),
     "03": ("Bark dentro do PC", "O mesmo código de worker, rodando numa VM que vem junto com a Maned, dentro do próprio PC.",
            [[("pc", "pc", "host = \"local\": o worker roda dentro do PC", "r")]]),
-    "04": ("Uma conta na rex", "A multiplicação de matrizes sai do PC, roda na rex e volta.",
-           [[("pc", "rex", "O PC manda as matrizes a e b para a rex", None)],
-            [("rex", "pc", "A rex devolve a multiplicação", "resultado")]]),
-    "05": ("Pipeline inteiro na rex", "Quatro operações seguidas viajam como um único job; só o resultado final volta.",
-           [[("pc", "rex", "O PC manda o pipeline inteiro como um job", None)],
-            [("rex", "pc", "Só o resultado final volta", "resultado")]]),
-    "06": ("Remoto e local juntos", "A rex calcula a matriz; o PC recebe e termina a conta.",
-           [[("pc", "rex", "O PC manda a conta pesada para a rex", None)],
-            [("rex", "pc", "A rex devolve a matriz", "matriz_remota")],
+    "04": ("Uma conta no worker1", "A multiplicação de matrizes sai do PC, roda no worker1 e volta.",
+           [[("pc", "worker1", "O PC manda as matrizes a e b para o worker1", None)],
+            [("worker1", "pc", "O worker1 devolve a multiplicação", "resultado")]]),
+    "05": ("Pipeline inteiro no worker1", "Quatro operações seguidas viajam como um único job; só o resultado final volta.",
+           [[("pc", "worker1", "O PC manda o pipeline inteiro como um job", None)],
+            [("worker1", "pc", "Só o resultado final volta", "resultado")]]),
+    "06": ("Remoto e local juntos", "O worker1 calcula a matriz; o PC recebe e termina a conta.",
+           [[("pc", "worker1", "O PC manda a conta pesada para o worker1", None)],
+            [("worker1", "pc", "O worker1 devolve a matriz", "matriz_remota")],
             [("pc", "pc", "O PC soma tudo localmente", "total")]]),
-    "07": ("rex e bob ao mesmo tempo", "Dois jobs independentes: o PC manda um para cada VM em paralelo. O bob é achado pela rede, por broadcast.",
-           [[("pc", "rex", "O PC manda um job para a rex", None), ("pc", "bob", "e outro para o bob, ao mesmo tempo", None)],
-            [("rex", "pc", "A rex devolve o dela", "saida_rex"), ("bob", "pc", "o bob devolve o dele", "saida_bob")]]),
-    "08": ("rex → PC → bob", "Pipeline entre máquinas: a rex produz, o PC leva o valor, o bob termina. As VMs não falam direto entre si.",
-           [[("pc", "rex", "O PC manda a e b para a rex", None)],
-            [("rex", "pc", "A rex devolve o intermediário", "intermediario")],
-            [("pc", "bob", "O PC repassa o intermediário para o bob", "intermediario")],
-            [("bob", "pc", "O bob soma o bias, aplica relu e devolve", "resultado")]]),
-    "09": ("Markov no bob", "Cinco passos de uma cadeia de Markov viajam como um único job para o bob.",
-           [[("pc", "bob", "O PC manda os 5 passos para o bob", None)],
-            [("bob", "pc", "O bob devolve os estados", "estado_5")]]),
-    "10": ("Treino nos dois", "Regressão linear com 3 taxas de aprendizado: duas na rex e uma no bob, ao mesmo tempo.",
-           [[("pc", "rex", "Taxas 0,02 e 0,10 vão para a rex", None), ("pc", "bob", "a taxa 0,05 vai para o bob", None)],
-            [("rex", "pc", "A rex devolve dois modelos", "l0"), ("bob", "pc", "o bob devolve o dele", "l1")]]),
-    "11": ("Fila na rex", "Quatro jobs pesados (matrizes 192x192) entram numa fila assíncrona da rex.",
-           [[("pc", "rex", "O PC manda 4 jobs pesados para a fila da rex", None)],
-            [("rex", "pc", "Os resultados voltam quando ficam prontos", "s1")]]),
-    "12": ("Vira uma API", "O mesmo programa vira uma API HTTP; quem chama não sabe que o bob faz a conta.",
+    "07": ("worker1 e worker2 ao mesmo tempo", "Dois jobs independentes: o PC manda um para cada VM em paralelo. O worker2 é achado pela rede, por broadcast.",
+           [[("pc", "worker1", "O PC manda um job para o worker1", None), ("pc", "worker2", "e outro para o worker2, ao mesmo tempo", None)],
+            [("worker1", "pc", "O worker1 devolve o dele", "saida_worker1"), ("worker2", "pc", "o worker2 devolve o dele", "saida_worker2")]]),
+    "08": ("worker1 → PC → worker2", "Pipeline entre máquinas: o worker1 produz, o PC leva o valor, o worker2 termina. As VMs não falam direto entre si.",
+           [[("pc", "worker1", "O PC manda a e b para o worker1", None)],
+            [("worker1", "pc", "O worker1 devolve o intermediário", "intermediario")],
+            [("pc", "worker2", "O PC repassa o intermediário para o worker2", "intermediario")],
+            [("worker2", "pc", "O worker2 soma o bias, aplica relu e devolve", "resultado")]]),
+    "09": ("Markov no worker2", "Cinco passos de uma cadeia de Markov viajam como um único job para o worker2.",
+           [[("pc", "worker2", "O PC manda os 5 passos para o worker2", None)],
+            [("worker2", "pc", "O worker2 devolve os estados", "estado_5")]]),
+    "10": ("Treino nos dois", "Regressão linear com 3 taxas de aprendizado: duas no worker1 e uma no worker2, ao mesmo tempo.",
+           [[("pc", "worker1", "Taxas 0,02 e 0,10 vão para o worker1", None), ("pc", "worker2", "a taxa 0,05 vai para o worker2", None)],
+            [("worker1", "pc", "O worker1 devolve dois modelos", "l0"), ("worker2", "pc", "o worker2 devolve o dele", "l1")]]),
+    "11": ("Fila no worker1", "Quatro jobs pesados (matrizes 192x192) entram numa fila assíncrona do worker1.",
+           [[("pc", "worker1", "O PC manda 4 jobs pesados para a fila do worker1", None)],
+            [("worker1", "pc", "Os resultados voltam quando ficam prontos", "s1")]]),
+    "12": ("Vira uma API", "O mesmo programa vira uma API HTTP; quem chama não sabe que o worker2 faz a conta.",
            [[("pc", "pc", "Um pedido HTTP chega na API do PC (maned-serve)", None)],
-            [("pc", "bob", "A API manda a camada para o bob", None)],
-            [("bob", "pc", "O bob devolve e a API responde em JSON", "resultado")]]),
+            [("pc", "worker2", "A API manda a camada para o worker2", None)],
+            [("worker2", "pc", "O worker2 devolve e a API responde em JSON", "resultado")]]),
 }
-DISPOSITIVO_CASO10 = {"m0": "rex", "l0": "rex", "m1": "bob", "l1": "bob", "m2": "rex", "l2": "rex"}
+DISPOSITIVO_CASO10 = {"m0": "worker1", "l0": "worker1", "m1": "worker2", "l1": "worker2", "m2": "worker1", "l2": "worker1"}
 # caso 10: m0..m2 sao os modelos serializados (ilegiveis na tela); mostra so o erro final de cada um
 ROTULOS = {"10": {"l0": "erro final, taxa 0,02", "l1": "erro final, taxa 0,05", "l2": "erro final, taxa 0,10"}}
 
 
 def env_bark():
-    """as senhas dos workers (MANED_REX_PASS...) de ~/.config/maned/bark.env, para o maned-run"""
+    """as senhas dos workers (MANED_WORKER1_PASS...) de ~/.config/maned/bark.env, para o maned-run"""
     env = dict(os.environ)
     env["PATH"] = os.path.join(HOME, ".local", "bin") + ":" + env.get("PATH", "")
     env["LC_ALL"] = "C"
@@ -134,13 +140,75 @@ def lista_casos():
     return out
 
 
+def png(largura, altura, rgb):
+    """PNG RGB de 8 bits, so com a biblioteca padrao (sem Pillow)"""
+    linha = largura * 3
+    cru = b"".join(b"\x00" + rgb[y * linha:(y + 1) * linha] for y in range(altura))
+
+    def bloco(tipo, dados):
+        return struct.pack(">I", len(dados)) + tipo + dados + struct.pack(">I", zlib.crc32(tipo + dados) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", largura, altura, 8, 2, 0, 0, 0))
+            + bloco(b"IDAT", zlib.compress(cru, 3)) + bloco(b"IEND", b""))
+
+
+def foto_da_tela(nome):
+    """a tela (VGA) da VM agora, pelo monitor do QEMU: screendump num arquivo do usuario, convertido para PNG"""
+    if FAKE:
+        telas = os.path.join(os.path.dirname(FAKE.rstrip("/")), "telas")
+        antigo = {"worker1": "rex", "worker2": "bob"}.get(nome, nome)
+        for f in (nome, antigo):
+            p = os.path.join(telas, f + ".png")
+            if os.path.exists(p):
+                return open(p, "rb").read()
+        raise FileNotFoundError("sem a tela gravada de " + nome)
+    os.makedirs(TELAS, exist_ok=True)
+    ppm = os.path.join(TELAS, nome + ".ppm")
+    # o arquivo ja existe e e do usuario: o QEMU (root) so reescreve o conteudo, e o painel consegue ler
+    with open(ppm, "wb"):
+        pass
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(3)
+    try:
+        s.connect("/tmp/%s.mon" % nome)
+        buf = b""
+        while b"(qemu)" not in buf:                     # o monitor abre com uma linha de boas-vindas e o prompt
+            buf += s.recv(4096) or b"(qemu)"
+        s.sendall(("screendump %s\n" % ppm).encode())
+        buf = b""
+        while buf.count(b"(qemu)") < 1:                 # o prompt volta quando a foto foi gravada
+            pedaco = s.recv(4096)
+            if not pedaco:
+                break
+            buf += pedaco
+    finally:
+        s.close()
+    for _ in range(20):
+        d = open(ppm, "rb").read()
+        m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+(\d+)\s", d)
+        if m and len(d) >= m.end() + int(m.group(1)) * int(m.group(2)) * 3:
+            w, h = int(m.group(1)), int(m.group(2))
+            return png(w, h, d[m.end():m.end() + w * h * 3])
+        time.sleep(0.05)
+    raise TimeoutError("a foto da tela veio incompleta")
+
+
+def tela(nome):
+    with LOCK_TELA[nome]:
+        t, img = CACHE_TELA.get(nome, (0, None))
+        if img is not None and time.time() - t < 0.5:
+            return img
+        img = foto_da_tela(nome)
+        CACHE_TELA[nome] = (time.time(), img)
+        return img
+
+
 def status_vm(nome, ip):
     if FAKE:
         return {"nome": nome, "ip": ip, "online": True, "ready": True, "linha": "ready (teste)"}
     try:
         with urllib.request.urlopen("http://%s:4780/api/status" % ip, timeout=1.5) as r:
             s = json.loads(r.read().decode())
-        # rex e bob (Bark puro) respondem "ready": false porque nao carregam modelo; para eles, responder ja e estar pronto.
+        # worker1 e worker2 (Bark puro) respondem "ready": false porque nao carregam modelo; para eles, responder ja e estar pronto.
         # O xlm so fica pronto depois de carregar o modelo XLM-R.
         pronta = bool(s.get("ready")) if nome == "xlm" else True
         return {"nome": nome, "ip": ip, "online": True, "ready": pronta, "linha": s.get("status_line", ""),
@@ -234,7 +302,7 @@ def interpreta(stdout, n, arquivo):
 
 def roda_api(env):
     """caso 12: o programa vira uma API (maned-serve) e um pedido HTTP passa por ela"""
-    srv = subprocess.Popen(["maned-serve", "12_api_camada_bob.mnd", "--port", "8080"], cwd=CASOS, env=env,
+    srv = subprocess.Popen(["maned-serve", "12_api_camada_worker2.mnd", "--port", "8080"], cwd=CASOS, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
@@ -259,10 +327,10 @@ def roda_api(env):
             pass
     saida = json.loads(resp)["outputs"]["resultado"]
     plano = [str(v) for linha in saida for v in linha]
-    texto = ("$ maned-serve 12_api_camada_bob.mnd --port 8080\n"
+    texto = ("$ maned-serve 12_api_camada_worker2.mnd --port 8080\n"
              "$ curl -s -X POST localhost:8080/run.json -d '{\"x\": [[1,1],[2,0]]}'\n" + resp)
-    fluxos = [{"fluxo": "camada", "maquina": "bob", "saidas": [{"nome": "resultado", "forma": "[%dx%d]" % (len(saida), len(saida[0])),
-               "dims": [len(saida), len(saida[0])], "valores": plano, "maquina": "bob"}]}]
+    fluxos = [{"fluxo": "camada", "maquina": "worker2", "saidas": [{"nome": "resultado", "forma": "[%dx%d]" % (len(saida), len(saida[0])),
+               "dims": [len(saida), len(saida[0])], "valores": plano, "maquina": "worker2"}]}]
     return texto, fluxos, None
 
 
@@ -275,8 +343,8 @@ def roda_caso(n):
         if n == "12":
             linhas = [l for l in texto.splitlines() if l.startswith('{"outputs"')]
             saida = json.loads(linhas[-1])["outputs"]["resultado"]
-            fluxos = [{"fluxo": "camada", "maquina": "bob", "saidas": [{"nome": "resultado", "forma": "[2x2]", "dims": [2, 2],
-                       "valores": [str(v) for l in saida for v in l], "maquina": "bob"}]}]
+            fluxos = [{"fluxo": "camada", "maquina": "worker2", "saidas": [{"nome": "resultado", "forma": "[2x2]", "dims": [2, 2],
+                       "valores": [str(v) for l in saida for v in l], "maquina": "worker2"}]}]
             verify = None
         else:
             fluxos, verify = interpreta(texto, n, arquivo)
@@ -293,7 +361,7 @@ def roda_caso(n):
             texto, fluxos, verify = roda_api(env)
         except Exception as e:
             return {"erro": "a API do caso 12 não respondeu: %s" % e}
-        comando = "maned-serve 12_api_camada_bob.mnd + curl"
+        comando = "maned-serve 12_api_camada_worker2.mnd + curl"
     else:
         args = ["maned-run", arquivo] + (["--verify"] if int(n) >= 3 else [])
         comando = " ".join(args)
@@ -318,9 +386,9 @@ PAGE = r"""<!doctype html>
 <title>Laborat&oacute;rio Maned &middot; painel ao vivo</title>
 <style>
   :root{--bg:#0f1218;--card:#171b23;--ink:#e8ebf0;--muted:#98a2b3;--line:#2a303b;--pc:#8b9bb4;
-        --rex:#f59e0b;--bob:#38bdf8;--xlm:#a78bfa;--ok:#4ade80;--bad:#f87171;--code:#11151c}
+        --worker1:#f59e0b;--worker2:#38bdf8;--xlm:#a78bfa;--ok:#4ade80;--bad:#f87171;--code:#11151c}
   *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif}
-  .wrap{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
+  .wrap{max-width:1500px;margin:0 auto;padding:22px 20px 60px}
   h1{font-size:26px;margin:0} .sub{color:var(--muted);margin:4px 0 18px}
   .teste{background:#7c2d12;color:#fff;padding:6px 12px;border-radius:8px;font-weight:700;display:inline-block;margin-bottom:10px}
   .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px} @media(max-width:980px){.grid{grid-template-columns:1fr}}
@@ -329,11 +397,11 @@ PAGE = r"""<!doctype html>
   svg text{font-family:inherit}
   .passo{font-size:20px;font-weight:600;min-height:32px;margin-top:8px}
   .passo small{color:var(--muted);font-weight:500;font-size:14px;margin-right:8px}
-  .casos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
-  .casos button{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;font:inherit}
+  .casos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .casos button{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 10px;text-align:left;cursor:pointer;font:inherit}
   .casos button b{display:block;font-size:13px;color:var(--muted)} .casos button span{font-size:15px;font-weight:600}
   .casos button[aria-pressed=true]{border-color:var(--ink);background:#222836}
-  .casos button.destaque b::after{content:" \2605";color:var(--rex)}
+  .casos button.destaque b::after{content:" \2605";color:var(--worker1)}
   .desc{margin:14px 0 10px;font-size:16px}
   .go{background:var(--ok);color:#06210f;border:0;border-radius:10px;padding:12px 22px;font:inherit;font-weight:800;cursor:pointer;font-size:17px}
   .go:disabled{opacity:.5;cursor:progress} .ghost{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px 16px;font:inherit;cursor:pointer;margin-left:8px}
@@ -342,7 +410,7 @@ PAGE = r"""<!doctype html>
   .res{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
   .fl{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:150px;flex:1}
   .tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;color:#0b0e13;text-transform:uppercase;letter-spacing:.04em}
-  .t-pc{background:var(--pc)} .t-rex{background:var(--rex)} .t-bob{background:var(--bob)} .t-xlm{background:var(--xlm)}
+  .t-pc{background:var(--pc)} .t-worker1{background:var(--worker1)} .t-worker2{background:var(--worker2)} .t-xlm{background:var(--xlm)}
   .fl .nome{display:block;color:var(--muted);font-size:13px;margin-top:4px} .forma{color:var(--muted);font-size:13px}
   .mat{display:grid;width:max-content;gap:4px;margin-top:8px} .mat div{background:#0b0e13;border:1px solid var(--line);border-radius:6px;padding:4px 10px;text-align:right;font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;min-width:54px}
   .vals{font-variant-numeric:tabular-nums;font-size:15px;margin-top:6px;word-break:break-all}
@@ -352,6 +420,13 @@ PAGE = r"""<!doctype html>
   .logs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px} @media(max-width:980px){.logs{grid-template-columns:1fr}}
   .lg h3{margin:0 0 6px;font-size:14px} .lg pre{margin:0;font-size:12px;min-height:60px;white-space:pre-wrap}
   .err{color:var(--bad);font-weight:700;white-space:pre-wrap}
+  .telas{display:grid;grid-template-columns:repeat(3,1fr);gap:12px} @media(max-width:980px){.telas{grid-template-columns:1fr}}
+  .telas figure{margin:0;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#000;transition:border-color .2s,box-shadow .2s}
+  .telas figcaption{display:flex;justify-content:space-between;padding:6px 10px;background:var(--card);font-size:14px}
+  .telas figcaption span{color:var(--muted)}
+  .telas img{width:100%;display:block;aspect-ratio:720/400;object-fit:contain;background:#000}
+  .telas .semtela{aspect-ratio:720/400;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;padding:12px;text-align:center}
+  .telas figure.ativa{box-shadow:0 0 0 3px var(--cor), 0 0 24px var(--cor)}
   .meta{color:var(--muted);font-size:14px;margin-top:8px}
 </style></head><body><div class="wrap">
 <div id="teste"></div>
@@ -360,34 +435,35 @@ PAGE = r"""<!doctype html>
 <div class="grid">
   <div class="card">
     <h2>A rede</h2>
-    <svg id="rede" viewBox="0 12 700 366" width="100%">
+    <svg id="rede" viewBox="0 12 700 394" width="100%">
       <defs>
         <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4b5563"/></marker>
       </defs>
-      <path id="p-rex" d="M300 118 C 220 190, 130 200, 120 262" fill="none" stroke="#3a4250" stroke-width="2"/>
-      <path id="p-bob" d="M350 118 L 350 262" fill="none" stroke="#3a4250" stroke-width="2"/>
+      <path id="p-worker1" d="M300 118 C 220 190, 130 200, 120 262" fill="none" stroke="#3a4250" stroke-width="2"/>
+      <path id="p-worker2" d="M350 118 L 350 262" fill="none" stroke="#3a4250" stroke-width="2"/>
       <path id="p-xlm" d="M400 118 C 480 190, 570 200, 580 262" fill="none" stroke="#3a4250" stroke-width="2" stroke-dasharray="5 6"/>
       <g id="b-pc"><rect x="230" y="22" width="240" height="96" rx="14" fill="#1d2330" stroke="#8b9bb4" stroke-width="2"/>
         <text x="350" y="56" text-anchor="middle" fill="#e8ebf0" font-size="20" font-weight="700">PC &middot; controlador</text>
         <text x="350" y="80" text-anchor="middle" fill="#98a2b3" font-size="14">Ubuntu (WSL) &middot; maned-run</text>
         <text x="350" y="102" text-anchor="middle" fill="#98a2b3" font-size="13">10.0.0.1</text></g>
-      <g id="b-rex"><rect x="30" y="262" width="180" height="110" rx="14" fill="#1d2330" stroke="#f59e0b" stroke-width="2"/>
-        <text x="120" y="294" text-anchor="middle" fill="#f59e0b" font-size="22" font-weight="800">rex</text>
+      <g id="b-worker1"><rect x="30" y="262" width="180" height="110" rx="14" fill="#1d2330" stroke="#f59e0b" stroke-width="2"/>
+        <text x="120" y="294" text-anchor="middle" fill="#f59e0b" font-size="22" font-weight="800">worker1</text>
         <text x="120" y="316" text-anchor="middle" fill="#98a2b3" font-size="13">VM 1 &middot; 10.0.0.21</text>
-        <circle id="s-rex" cx="60" cy="342" r="7" fill="#4b5563"/><text id="t-rex" x="74" y="347" fill="#98a2b3" font-size="13">...</text></g>
-      <g id="b-bob"><rect x="260" y="262" width="180" height="110" rx="14" fill="#1d2330" stroke="#38bdf8" stroke-width="2"/>
-        <text x="350" y="294" text-anchor="middle" fill="#38bdf8" font-size="22" font-weight="800">bob</text>
+        <circle id="s-worker1" cx="60" cy="342" r="7" fill="#4b5563"/><text id="t-worker1" x="74" y="347" fill="#98a2b3" font-size="13">...</text></g>
+      <g id="b-worker2"><rect x="260" y="262" width="180" height="110" rx="14" fill="#1d2330" stroke="#38bdf8" stroke-width="2"/>
+        <text x="350" y="294" text-anchor="middle" fill="#38bdf8" font-size="22" font-weight="800">worker2</text>
         <text x="350" y="316" text-anchor="middle" fill="#98a2b3" font-size="13">VM 2 &middot; 10.0.0.22</text>
-        <circle id="s-bob" cx="290" cy="342" r="7" fill="#4b5563"/><text id="t-bob" x="304" y="347" fill="#98a2b3" font-size="13">...</text></g>
+        <circle id="s-worker2" cx="290" cy="342" r="7" fill="#4b5563"/><text id="t-worker2" x="304" y="347" fill="#98a2b3" font-size="13">...</text></g>
       <g id="b-xlm"><rect x="490" y="262" width="180" height="110" rx="14" fill="#1d2330" stroke="#a78bfa" stroke-width="2"/>
         <text x="580" y="294" text-anchor="middle" fill="#a78bfa" font-size="22" font-weight="800">xlm</text>
         <text x="580" y="316" text-anchor="middle" fill="#98a2b3" font-size="13">VM 3 &middot; modelo XLM-R (Jev)</text>
         <circle id="s-xlm" cx="520" cy="342" r="7" fill="#4b5563"/><text id="t-xlm" x="534" y="347" fill="#98a2b3" font-size="13">...</text></g>
+      <text id="v-worker1" x="120" y="398" text-anchor="middle" fill="#f59e0b" font-size="17" font-weight="700"></text>
+      <text id="v-worker2" x="350" y="398" text-anchor="middle" fill="#38bdf8" font-size="17" font-weight="700"></text>
+      <text id="v-xlm" x="580" y="398" text-anchor="middle" fill="#a78bfa" font-size="17" font-weight="700"></text>
       <g id="pacotes"></g>
     </svg>
     <div class="passo" id="passo">Escolha um caso e clique em Rodar.</div>
-    <div class="res" id="fluxos"></div>
-    <div id="verify"></div>
   </div>
   <div class="card">
     <h2>Os casos</h2>
@@ -397,8 +473,19 @@ PAGE = r"""<!doctype html>
     <details><summary>ver o c&oacute;digo do caso (.mnd)</summary><pre id="codigo"></pre></details>
   </div>
 </div>
+<div class="card" style="margin-top:18px">
+  <h2>A tela de cada VM, ao vivo</h2>
+  <div class="telas">
+    <figure id="f-worker1" style="--cor:#f59e0b"><figcaption><b style="color:#f59e0b">worker1</b><span>VM 1 &middot; 10.0.0.21</span></figcaption><img id="img-worker1" alt="tela do worker1" hidden><div class="semtela" id="st-worker1">carregando...</div></figure>
+    <figure id="f-worker2" style="--cor:#38bdf8"><figcaption><b style="color:#38bdf8">worker2</b><span>VM 2 &middot; 10.0.0.22</span></figcaption><img id="img-worker2" alt="tela do worker2" hidden><div class="semtela" id="st-worker2">carregando...</div></figure>
+    <figure id="f-xlm" style="--cor:#a78bfa"><figcaption><b style="color:#a78bfa">xlm</b><span>VM 3 &middot; 10.0.0.23 &middot; Jev</span></figcaption><img id="img-xlm" alt="tela do xlm" hidden><div class="semtela" id="st-xlm">carregando...</div></figure>
+  </div>
+</div>
 <div class="card" style="margin-top:18px" id="resultado" hidden>
-  <div class="meta" id="meta" style="margin:0 0 12px"></div>
+  <h2>Resultado de cada m&aacute;quina</h2>
+  <div class="res" id="fluxos"></div>
+  <div id="verify"></div>
+  <div class="meta" id="meta"></div>
   <h2>O que cada VM registrou no log durante o caso</h2>
   <div class="logs" id="logs"></div>
   <details><summary>sa&iacute;da completa do maned-run</summary><pre id="bruto"></pre></details>
@@ -406,8 +493,8 @@ PAGE = r"""<!doctype html>
 </div>
 <script>
 const $ = s => document.querySelector(s);
-const COR = {pc:'#8b9bb4', rex:'#f59e0b', bob:'#38bdf8', xlm:'#a78bfa'};
-const NOME = {pc:'PC', rex:'rex', bob:'bob', xlm:'xlm'};
+const COR = {pc:'#8b9bb4', worker1:'#f59e0b', worker2:'#38bdf8', xlm:'#a78bfa'};
+const NOME = {pc:'PC', worker1:'worker1', worker2:'worker2', xlm:'xlm'};
 const DESTAQUE = ['04','07','08','10'];
 let CASOS = [], atual = null, ultimo = null, animando = false;
 const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -427,7 +514,7 @@ function escolhe(c){
   atual = c;
   document.querySelectorAll('#casos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === c.n));
   $('#desc').textContent = c.descricao;
-  $('#fluxos').innerHTML = ''; $('#verify').innerHTML = ''; $('#resultado').hidden = true;
+  $('#fluxos').innerHTML = ''; $('#verify').innerHTML = ''; $('#resultado').hidden = true; rotulosVM(null);
   $('#codigo').textContent = c.codigo;
   $('#rodar').disabled = false;
   $('#passo').innerHTML = '<small>caso ' + c.n + '</small>' + esc(c.titulo);
@@ -449,6 +536,8 @@ function valorDe(saida){
 }
 
 function brilha(nome, on){
+  const f = document.getElementById('f-' + nome);
+  if(f) f.classList.toggle('ativa', on);
   const r = document.querySelector('#b-'+nome+' rect');
   if(r) r.setAttribute('stroke-width', on ? 5 : 2);
 }
@@ -493,6 +582,18 @@ async function anima(c){
   animando = false; $('#repetir').hidden = false;
 }
 
+function rotulosVM(r){
+  ['worker1','worker2','xlm'].forEach(v => { const t = document.getElementById('v-' + v); if(t) t.textContent = ''; });
+  if(!r || r.erro) return;
+  const por = {};
+  r.fluxos.forEach(f => f.saidas.forEach(s => { if(s.maquina !== 'pc') (por[s.maquina] = por[s.maquina] || []).push(s); }));
+  Object.entries(por).forEach(([v, ss]) => {
+    const t = document.getElementById('v-' + v); if(!t) return;
+    const curto = s => s.valores.slice(0, 4).join(' ') + (s.valores.length > 4 ? ' \u2026' : '');
+    t.textContent = '\u2191 ' + (ss.length === 1 ? '[' + curto(ss[0]) + ']' : ss.slice(0, 2).map(s => s.nome + ' ' + curto(s)).join(' \u00b7 ') + (ss.length > 2 ? ' \u2026' : ''));
+  });
+}
+
 function grade(s){
   if(s.dims.length === 2 && s.dims[0] * s.dims[1] <= 16){
     return '<div class="mat" style="grid-template-columns:repeat(' + s.dims[1] + ',auto)">' + s.valores.map(v => '<div>' + esc(v) + '</div>').join('') + '</div>';
@@ -517,7 +618,7 @@ function mostra(r){
   else if(r.verify) $('#verify').innerHTML = '<div class="ver no">verify: ' + esc(r.verify) + '</div>';
   else $('#verify').innerHTML = '';
   $('#meta').textContent = r.comando + '  ·  ' + r.ms + ' ms do envio à resposta';
-  $('#logs').innerHTML = ['rex','bob','xlm'].map(v => {
+  $('#logs').innerHTML = ['worker1','worker2','xlm'].map(v => {
     const l = r.logs ? r.logs[v] : null;
     const corpo = l === null || l === undefined ? 'log não disponível' : (l.length ? l.join('\n') : '(nada: não participou deste caso)');
     return '<div class="lg"><h3 style="color:' + COR[v] + '">' + v + '</h3><pre>' + esc(corpo) + '</pre></div>';
@@ -527,14 +628,14 @@ function mostra(r){
 
 $('#rodar').onclick = async () => {
   if(!atual || animando) return;
-  const b = $('#rodar'); b.disabled = true; b.textContent = 'Rodando...';
+  const b = $('#rodar'); b.disabled = true; b.textContent = 'Rodando...'; rodando = true;
   $('#passo').innerHTML = '<small>caso ' + atual.n + '</small>rodando o maned-run de verdade...';
-  $('#fluxos').innerHTML = ''; $('#verify').innerHTML = '';
+  $('#fluxos').innerHTML = ''; $('#verify').innerHTML = ''; rotulosVM(null);
   try{ ultimo = await (await fetch('/api/rodar', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({caso: atual.n})})).json(); }
   catch(e){ ultimo = {erro: String(e)}; }
   if(!ultimo.erro) await anima(atual);
-  mostra(ultimo);
-  b.disabled = false; b.textContent = 'Rodar o caso';
+  mostra(ultimo); rotulosVM(ultimo);
+  b.disabled = false; b.textContent = 'Rodar o caso'; rodando = false;
   status();
 };
 $('#repetir').onclick = () => { if(atual && ultimo && !animando) anima(atual); };
@@ -546,6 +647,28 @@ fetch('/api/casos').then(r => r.json()).then(j => {
   document.querySelectorAll('#casos button').forEach(b => b.onclick = () => escolhe(CASOS.find(c => c.n === b.dataset.n)));
 });
 status(); setInterval(status, 4000);
+
+let rodando = false;
+async function atualizaTela(v){
+  const img = $('#img-' + v), st = $('#st-' + v);
+  try{
+    const r = await fetch('/api/tela/' + v + '?t=' + Date.now(), {cache: 'no-store'});
+    if(!r.ok){
+      const j = await r.json().catch(() => ({erro: 'sem tela'}));
+      img.hidden = true; st.hidden = false; st.textContent = j.erro; return;
+    }
+    const url = URL.createObjectURL(await r.blob());
+    const antigo = img.src;
+    img.src = url; img.hidden = false; st.hidden = true;
+    if(antigo && antigo.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(antigo), 2000);
+  }catch(e){ img.hidden = true; st.hidden = false; st.textContent = 'o painel n\u00e3o respondeu'; }
+}
+(async function telas(){
+  while(true){
+    if(!document.hidden) await Promise.all(['worker1','worker2','xlm'].map(atualizaTela));
+    await sleep(rodando || animando ? 600 : 1500);
+  }
+})();
 </script></body></html>"""
 
 
@@ -569,6 +692,19 @@ class H(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"casos": lista_casos(), "teste": bool(FAKE)}))
         elif self.path == "/api/vms":
             self._send(200, json.dumps(status_todas()))
+        elif self.path.split("?")[0].startswith("/api/tela/"):
+            nome = self.path.split("?")[0].rsplit("/", 1)[-1]
+            if nome not in LOCK_TELA:
+                self._send(404, json.dumps({"erro": "VM desconhecida"}))
+                return
+            try:
+                self._send(200, tela(nome), "image/png")
+            except FileNotFoundError:
+                self._send(503, json.dumps({"erro": "VM desligada (sem o monitor /tmp/%s.mon)" % nome}))
+            except PermissionError:
+                self._send(503, json.dumps({"erro": "sem acesso ao monitor da VM: feche e abra o PAINEL.bat de novo"}))
+            except Exception as e:
+                self._send(503, json.dumps({"erro": "%s: %s" % (type(e).__name__, e)}))
         elif self.path == "/api/diag":
             self._send(200, json.dumps(diagnostico(), indent=1))
         else:

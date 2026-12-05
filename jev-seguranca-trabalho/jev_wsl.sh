@@ -280,6 +280,8 @@ professor)
   ;;
 
 laboratorio)
+  # casos e scripts do laboratorio da pasta do Windows para o Ubuntu (e as senhas com os nomes worker1 e worker2)
+  bash "$ORIGEM/../laboratorio/lab/sincroniza.sh" || true
   ( umask 077
     { echo "# Worker XLM-R do Jev. No laboratorio e a VM xlm, com a identidade de fabrica da imagem."
       echo "XLM_USER=worker"

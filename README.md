@@ -6,7 +6,7 @@ O repositório tem duas partes, que andam juntas:
 | Pasta | O que é |
 |---|---|
 | [`jev-seguranca-trabalho/`](jev-seguranca-trabalho/README.md) | **O Jev**: o tutorial System One da Maned adaptado para relatos de atividades em espaço confinado. Cada relato recebe o **nível de risco** (baixo, médio, alto) e a **etapa da PET que falhou** (EPI e foto, curso NR-33, medição de gases, vigia, bloqueio de energia, plano de resgate ou nenhuma). Um segundo programa `.mnd` analisa o histórico de atividades e mostra **qual etapa mais evita acidente**. Python + programas `.mnd`, com interface web. |
-| [`laboratorio/`](laboratorio/README.md) | **O laboratório**: um controlador e três workers Bark (rex, bob e xlm) em máquinas virtuais QEMU, e 13 casos `.mnd` que mostram a Maned distribuindo cálculo entre máquinas. O worker **xlm** roda o modelo XLM-R que o Jev usa. |
+| [`laboratorio/`](laboratorio/README.md) | **O laboratório**: um controlador e três workers Bark (worker1, worker2 e xlm) em máquinas virtuais QEMU, e 13 casos `.mnd` que mostram a Maned distribuindo cálculo entre máquinas. O worker **xlm** roda o modelo XLM-R que o Jev usa. |
 
 Os relatos e o histórico de atividades são **fictícios**, escritos para este trabalho.
 

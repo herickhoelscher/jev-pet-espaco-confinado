@@ -1,6 +1,6 @@
 # Caso 05 - Pipeline inteiro em um único job remoto:
-# matmul -> soma -> relu -> transpose, tudo no rex; só o resultado final volta.
-#   . ~/.config/maned/bark.env && maned-run 05_pipeline_rex.mnd --verify
+# matmul -> soma -> relu -> transpose, tudo no worker1; só o resultado final volta.
+#   . ~/.config/maned/bark.env && maned-run 05_pipeline_worker1.mnd --verify
 
 mnd::quantmax=1000;
 mnd::quantmin=-1000;
@@ -10,14 +10,14 @@ in::a    = [[1,2],[3,4]];
 in::b    = [[5,6],[7,8]];
 in::bias = [[0,0],[-100,0]];
 
-device::rex {
+device::worker1 {
     host = "10.0.0.21";
     port = 4780;
     user = "maned";
-    pass = env("MANED_REX_PASS");
+    pass = env("MANED_WORKER1_PASS");
 }
 
-calc::lambda_flow pipeline(a, b, bias) @device(rex) {
+calc::lambda_flow pipeline(a, b, bias) @device(worker1) {
     a b matmul          p =
     p bias elemwise_add s =
     s relu              r =
