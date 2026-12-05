@@ -217,7 +217,22 @@ def status_vm(nome, ip):
         return {"nome": nome, "ip": ip, "online": False, "ready": False, "linha": "sem resposta (%s)" % type(e).__name__}
 
 
+CACHE_STATUS = [0.0, None]
+LOCK_STATUS = threading.Lock()
+
+
 def status_todas():
+    """o estado das VMs, consultado no maximo a cada 25 s: cada consulta vira duas linhas no log da tela da VM,
+    e varias abas do painel abertas ao mesmo tempo encheriam esse log"""
+    with LOCK_STATUS:
+        if CACHE_STATUS[1] is not None and time.time() - CACHE_STATUS[0] < 25:
+            return CACHE_STATUS[1]
+        CACHE_STATUS[1] = status_agora()
+        CACHE_STATUS[0] = time.time()
+        return CACHE_STATUS[1]
+
+
+def status_agora():
     res = [None] * len(VMS)
 
     def um(i, nome, ip):
@@ -426,6 +441,7 @@ PAGE = r"""<!doctype html>
   .telas figcaption span{color:var(--muted)}
   .telas img{width:100%;display:block;aspect-ratio:720/400;object-fit:contain;background:#000}
   .telas .semtela{aspect-ratio:720/400;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;padding:12px;text-align:center}
+  .telas [hidden]{display:none !important}
   .telas figure.ativa{box-shadow:0 0 0 3px var(--cor), 0 0 24px var(--cor)}
   .meta{color:var(--muted);font-size:14px;margin-top:8px}
 </style></head><body><div class="wrap">
@@ -635,8 +651,7 @@ $('#rodar').onclick = async () => {
   catch(e){ ultimo = {erro: String(e)}; }
   if(!ultimo.erro) await anima(atual);
   mostra(ultimo); rotulosVM(ultimo);
-  b.disabled = false; b.textContent = 'Rodar o caso'; rodando = false;
-  status();
+  b.disabled = false; b.textContent = 'Rodar o caso'; rodando = false; ultimoCaso = Date.now();
 };
 $('#repetir').onclick = () => { if(atual && ultimo && !animando) anima(atual); };
 
@@ -646,7 +661,10 @@ fetch('/api/casos').then(r => r.json()).then(j => {
   $('#casos').innerHTML = CASOS.map(c => '<button data-n="' + c.n + '" class="' + (DESTAQUE.includes(c.n) ? 'destaque' : '') + '"><b>caso ' + c.n + '</b><span>' + esc(c.titulo) + '</span></button>').join('');
   document.querySelectorAll('#casos button').forEach(b => b.onclick = () => escolhe(CASOS.find(c => c.n === b.dataset.n)));
 });
-status(); setInterval(status, 4000);
+// cada consulta ao /api/status vira duas linhas no log da tela da VM; consulta pouco, e nunca perto de um caso,
+// para o log da tela mostrar o pedido do caso, nao as consultas do painel
+let ultimoCaso = 0;
+status(); setInterval(() => { if(!rodando && !animando && Date.now() - ultimoCaso > 60000) status(); }, 30000);
 
 let rodando = false;
 async function atualizaTela(v){
