@@ -264,6 +264,7 @@ analisar)
 interface)
   cd "$PROJ"; carrega_env
   rsync -a --exclude 'work/' --exclude 'resultados/' "$ORIGEM/" "$PROJ/"; find "$PROJ" -name '*.sh' -exec sed -i 's/\r$//' {} +
+  pkill -f "python test_ui.py" 2>/dev/null || true     # um Jev aberto antes (outra janela) prenderia a porta 8808
   echo "Jev no ar em http://localhost:8808 (deixe esta janela aberta; feche para desligar)"
   S1_UI_BIND=0.0.0.0 S1_UI_PORT=8808 exec "$VENV/bin/python" test_ui.py
   ;;
