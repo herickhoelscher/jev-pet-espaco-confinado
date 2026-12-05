@@ -1,0 +1,37 @@
+# Caso 14 - A mesma conta em tres maquinas: worker1, worker2 e o proprio PC.
+# Os tres calculam A x B ao mesmo tempo e devolvem exatamente os mesmos numeros,
+# porque a Maned so usa inteiros: a conta da o mesmo resultado em qualquer maquina.
+#   . ~/.config/maned/bark.env && maned-run 14_mesma_conta_nos_tres.mnd --verify
+
+mnd::quantmax=1000;
+mnd::quantmin=-1000;
+mnd::quantres=0;
+
+in::a = [[1,2],[3,4]];
+in::b = [[5,6],[7,8]];
+
+device::worker1 {
+    host = "10.0.0.21";
+    port = 4780;
+    user = "maned";
+    pass = env("MANED_WORKER1_PASS");
+}
+
+device::worker2 {
+    host = "10.0.0.22";
+    port = 4780;
+    user = "maned";
+    pass = env("MANED_WORKER2_PASS");
+}
+
+calc::lambda_flow no_worker1(a, b) @device(worker1) {
+    a b matmul resultado_worker1 =
+} return resultado_worker1;
+
+calc::lambda_flow no_worker2(a, b) @device(worker2) {
+    a b matmul resultado_worker2 =
+} return resultado_worker2;
+
+calc::lambda_flow no_pc(a, b) {
+    a b matmul resultado_pc =
+} return resultado_pc;
