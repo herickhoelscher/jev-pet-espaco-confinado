@@ -10,6 +10,8 @@ O repositório tem duas partes, que andam juntas:
 
 Os relatos e o histórico de atividades são **fictícios**, escritos para este trabalho.
 
+**Tutorial passo a passo:** [Como rodar o Jev PET em espaço confinado](Como%20rodar%20o%20Jev%20PET%20em%20espaco%20confinado/TUTORIAL.md) · [How to run the Jev confined space PET (English)](How%20to%20run%20the%20Jev%20confined%20space%20PET/TUTORIAL.md)
+
 ## Como o Jev funciona
 
 1. Chega o relato de uma atividade (texto).
